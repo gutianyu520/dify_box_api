@@ -1,0 +1,247 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "会议分析API",
+    "description": "基于标签分类的会议要约和录音分析API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Root",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analyze": {
+      "post": {
+        "summary": "Analyze Meeting",
+        "description": "分析会议要约和录音转写内容，按标签分类",
+        "operationId": "analyze_meeting_analyze_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_analyze_meeting_analyze_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagCategory"
+                  },
+                  "type": "array",
+                  "title": "Response Analyze Meeting Analyze Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analyze_from_temp": {
+      "post": {
+        "summary": "Analyze Meeting From Temp",
+        "description": "从临时目录分析会议文件（用于测试）",
+        "operationId": "analyze_meeting_from_temp_analyze_from_temp_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagCategory"
+                  },
+                  "type": "array",
+                  "title": "Response Analyze Meeting From Temp Analyze From Temp Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health Check",
+        "description": "健康检查端点",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AnalysisRequest": {
+        "properties": {
+          "agenda_filename": {
+            "type": "string",
+            "title": "Agenda Filename",
+            "description": "temp目录中会议要约文件名"
+          },
+          "recording_filename": {
+            "type": "string",
+            "title": "Recording Filename",
+            "description": "temp目录中录音转写文件名"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agenda_filename",
+          "recording_filename"
+        ],
+        "title": "AnalysisRequest"
+      },
+      "Body_analyze_meeting_analyze_post": {
+        "properties": {
+          "agenda_file": {
+            "type": "string",
+            "format": "binary",
+            "title": "Agenda File",
+            "description": "会议要约文本文件"
+          },
+          "recording_file": {
+            "type": "string",
+            "format": "binary",
+            "title": "Recording File",
+            "description": "会议录音转写文本文件"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agenda_file",
+          "recording_file"
+        ],
+        "title": "Body_analyze_meeting_analyze_post"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "TagCategory": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "主标签类别名称"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content",
+            "description": "标签分析内容，包括匹配的标签和总结"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "content"
+        ],
+        "title": "TagCategory"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000",
+      "description": "本地开发服务器"
+    }
+  ]
+}

@@ -1,0 +1,220 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "会议分析API",
+    "description": "基于标签分类的会议要约和录音分析API",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000",
+      "description": "本地开发服务器"
+    }
+  ],
+  "paths": {
+    "/analyze": {
+      "post": {
+        "summary": "分析会议文件",
+        "description": "直接上传会议要约和录音转写文件进行分析",
+        "operationId": "analyze_meeting",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["agenda_file", "recording_file"],
+                "properties": {
+                  "agenda_file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "会议要约文本文件"
+                  },
+                  "recording_file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "会议录音转写文本文件"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "分析成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TagCategory"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analyze_from_temp": {
+      "post": {
+        "summary": "从临时目录分析会议文件",
+        "description": "从服务器临时目录读取会议文件进行分析（用于测试）",
+        "operationId": "analyze_meeting_from_temp",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "分析成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TagCategory"
+                  }
+                },
+                "example": [
+                  {
+                    "title": "プロセス別タグ（会議内容の流れに対応）",
+                    "content": "#NET作成\n NET作成プロセスにおいて、設計数量の確認を重点的に実施しました。\n#設計数量確認\n 設計数量について、図面と積算の相違点を確認しました。",
+                    "tagList": "NET作成,設計数量確認"
+                  },
+                  {
+                    "title": "工種・費目別タグ（対象となる内容に応じて）",
+                    "content": "#盛土工事\n 盛土工事に関する施工条件と数量を詳細に検討しました。",
+                    "tagList": "盛土工事"
+                  }
+                ]
+              }
+            }
+          },
+          "404": {
+            "description": "ファイルが見つかりません",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "健康检查",
+        "description": "检查API服务运行状态",
+        "operationId": "health_check",
+        "responses": {
+          "200": {
+            "description": "服务正常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "healthy"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AnalysisRequest": {
+        "type": "object",
+        "required": ["agenda_filename", "recording_filename"],
+        "properties": {
+          "agenda_filename": {
+            "type": "string",
+            "description": "temp目录中会议要约文件名",
+            "example": "agenda.txt"
+          },
+          "recording_filename": {
+            "type": "string",
+            "description": "temp目录中录音转写文件名",
+            "example": "recording.txt"
+          }
+        }
+      },
+      "TagCategory": {
+        "type": "object",
+        "required": ["title", "content", "tagList"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "主标签类别名称",
+            "example": "プロセス別タグ（会議内容の流れに対応）"
+          },
+          "content": {
+            "type": "string",
+            "description": "标签分析内容，包括匹配的标签和总结",
+            "example": "#NET作成\n NET作成プロセスにおいて、設計数量の確認を重点的に実施...\n#設計数量確認\n 設計数量について、図面と積算の相違点を確認..."
+          },
+          "tagList": {
+            "type": "string",
+            "description": "命中的标签列表，逗号分隔，不含#号",
+            "example": "NET作成,設計数量確認"
+          }
+        }
+      },
+      "HTTPError": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string",
+            "description": "错误详情"
+          }
+        }
+      }
+    }
+  }
+}
