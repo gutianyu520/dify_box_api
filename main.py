@@ -11,6 +11,7 @@ from app.models import AnalysisRequest, AnalysisResponse, TagCategory
 from app.services.file_service import FileService
 from app.services.llm_service import LLMService
 from app.services.analysis_service import AnalysisService
+from app.services.box_service import BoxService
 from app.config import settings
 from app.logger import logger, log_with_context
 
@@ -70,10 +71,21 @@ try:
     file_service = FileService()
     llm_service = LLMService()
     analysis_service = AnalysisService(llm_service)
-    logger.info("所有服务初始化成功")
+    logger.info("核心服务初始化成功")
 except Exception as e:
-    logger.error(f"服务初始化失败: {str(e)}", exc_info=True)
+    logger.error(f"核心服务初始化失败: {str(e)}", exc_info=True)
     raise
+
+# 初始化Box服务（可选）
+try:
+    box_service = BoxService()
+    if box_service.is_available:
+        logger.info("Box服务初始化成功")
+    else:
+        logger.warning("Box服务不可用，将跳过文件上传功能")
+except Exception as e:
+    logger.warning(f"Box服务初始化异常: {str(e)}")
+    box_service = None
 
 @app.get("/")
 async def root():
@@ -159,7 +171,7 @@ async def analyze_meeting_from_temp(request: AnalysisRequest):
     从临时目录分析会议文件（用于测试）
     """
     request_id = f"req_{int(time.time() * 1000)}"
-    
+
     log_with_context(
         logger, "info",
         "开始处理临时文件分析请求",
@@ -167,13 +179,13 @@ async def analyze_meeting_from_temp(request: AnalysisRequest):
         agenda_filename=request.agenda_filename,
         recording_filename=request.recording_filename
     )
-    
+
     try:
         # 从temp目录读取文件
         logger.info(f"[{request_id}] 从temp目录读取文件")
         agenda_content = await file_service.read_temp_file(request.agenda_filename)
         recording_content = await file_service.read_temp_file(request.recording_filename)
-        
+
         log_with_context(
             logger, "info",
             f"[{request_id}] 文件读取成功",
@@ -192,11 +204,47 @@ async def analyze_meeting_from_temp(request: AnalysisRequest):
             categories=[cat.title for cat in result]
         )
         
-        # 确保返回标准JSON格式（使用双引号）
-        return JSONResponse(
-            content=[cat.dict() for cat in result],
-            media_type="application/json"
-        )
+        # 上传到Box（如果Box服务可用）
+        if box_service and box_service.is_available:
+            logger.info(f"[{request_id}] 开始上传文件到Box")
+            
+            # 准备temp文件路径
+            temp_files = {
+                'agenda': f"{settings.temp_directory}/{request.agenda_filename}",
+                'recording': f"{settings.temp_directory}/{request.recording_filename}"
+            }
+            
+            # 如果有transcript文件，也添加进去
+            if hasattr(request, 'transcript_filename') and request.transcript_filename:
+                temp_files['transcript'] = f"{settings.temp_directory}/{request.transcript_filename}"
+            
+            # 执行Box上传
+            box_result = await box_service.upload_analysis_results(
+                analysis_results=result,
+                temp_files=temp_files,
+                request_id=request_id
+            )
+            
+            # 根据上传结果返回响应
+            if box_result['status'] == 'success':
+                log_with_context(
+                    logger, "info",
+                    f"[{request_id}] Box上传成功",
+                    folder_name=box_result.get('folder_name', ''),
+                    files_count=len(box_result.get('files', []))
+                )
+                return "success"
+            else:
+                error_msg = box_result.get('error', 'Unknown error')
+                log_with_context(
+                    logger, "error",
+                    f"[{request_id}] Box上传失败",
+                    error=error_msg
+                )
+                return f"Box upload failed: {error_msg}"
+        else:
+            logger.warning(f"[{request_id}] Box服务不可用，跳过文件上传")
+            return "success (Box upload skipped - service unavailable)"
         
     except HTTPException:
         raise
@@ -245,6 +293,7 @@ if __name__ == "__main__":
             "formatters": {
                 "default": {
                     "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+                    "datefmt": "%Y-%m-%d %H:%M:%S"
                 },
             },
             "handlers": {

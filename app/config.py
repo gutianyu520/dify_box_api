@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     api_title: str = "会议分析API"
     api_version: str = "1.0.0"
     
+    # Box设置
+    box_config_path: str = os.getenv("BOX_CONFIG_PATH", "")
+    box_upload_folder_prefix: str = os.getenv("BOX_UPLOAD_FOLDER_PREFIX", "test_")
+    
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"

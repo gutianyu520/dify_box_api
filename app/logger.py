@@ -17,6 +17,7 @@ class DailyFileHandler(logging.Handler):
         self.encoding = encoding
         self.current_date = None
         self.current_handler = None
+        self.formatter = None  # 将在setup_logger中设置
         self._update_handler()
     
     def _update_handler(self):
@@ -38,7 +39,8 @@ class DailyFileHandler(logging.Handler):
             
             # 创建新的文件处理器
             self.current_handler = logging.FileHandler(new_filename, encoding=self.encoding)
-            self.current_handler.setFormatter(self.formatter)
+            if self.formatter:
+                self.current_handler.setFormatter(self.formatter)
             self.current_handler.setLevel(self.level)
             
             self.current_date = today
@@ -48,6 +50,13 @@ class DailyFileHandler(logging.Handler):
         self._update_handler()
         if self.current_handler:
             self.current_handler.emit(record)
+    
+    def setFormatter(self, fmt):
+        """设置格式化器"""
+        self.formatter = fmt
+        super().setFormatter(fmt)
+        if self.current_handler:
+            self.current_handler.setFormatter(fmt)
     
     def close(self):
         """关闭处理器"""
